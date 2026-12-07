@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#08080d" />
+  <title>Liquidity Monitor · BTC-PERP</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c3ff3d'/%3E%3Cpath d='M5 22 11 12l5 5.5L19 10l8 12' stroke='%230a0a10' stroke-width='2.4' fill='none'/%3E%3C/svg%3E" />
+  <meta name="description" content="Likviditetsmonitor för BTC-perp: orderboksväggar, likvidationszoner, volymprofil och trade-idéer. Endast analys, ingen orderläggning." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <div class="app is-simple" id="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Liquidity Monitor, startsida">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 17.5 8 10l4 4.2L15 8l6 9.5" />
+            <path d="M3 20.5h18" stroke-dasharray="2 3" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">LIQUIDITY MONITOR</span>
+          <span class="brand-sub">BTC-PERP · likviditet &amp; väggar</span>
+        </span>
+      </a>
+      <div class="topbar-right">
+        <button type="button" class="view-toggle" id="viewToggle" aria-pressed="false" title="Växla mellan Enkel vy och Avancerat">
+          <span class="vt-dot" aria-hidden="true"></span>
+          <span id="viewToggleText">Enkel vy</span>
+        </button>
+        <div class="conn" id="conn" title="Anslutningsstatus">
+          <span class="dot dot-live" id="connDot"></span>
+          <span id="connText">ANSLUTER</span>
+        </div>
+        <div class="clock" id="clock">--:--:--</div>
+      </div>
+    </header>
+
+    <section class="hero" aria-label="Pris">
+      <div class="hero-main">
+        <div class="hero-label">
+          <span>BTC-PERP</span>
+          <span class="sep">·</span>
+          <span id="heroExchange">OKX</span>
+          <span class="sep">·</span>
+          <span id="heroTf">5M</span>
+          <span class="tag tag-live">LIVE</span>
+        </div>
+        <div class="hero-price-row">
+          <div class="hero-price" id="price">46 216<span class="dec">,4</span></div>
+          <div class="hero-chg" id="change">+1,24 %</div>
+        </div>
+        <div class="hero-meta" id="heroMeta">
+          <span><em>24h hög</em> <b id="metaHigh">–</b></span>
+          <span><em>24h låg</em> <b id="metaLow">–</b></span>
+          <span class="meta-oi"><em>Open interest</em> <b id="metaOi">–</b></span>
+        </div>
+      </div>
+      <div class="hero-side">
+        <div class="hero-side-item">
+          <span class="k">Spread</span>
+          <span class="v" id="metaSpread">–</span>
+        </div>
+        <div class="hero-side-item">
+          <span class="k">Senaste uppdatering</span>
+          <span class="v" id="metaUpdated">–</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Kontroller">
+      <div class="ctrl-group" role="group" aria-label="Tidsram">
+        <span class="ctrl-label">Tidsram</span>
+        <div class="seg" id="tfSeg">
+          <button type="button" class="seg-btn" data-tf="1m" aria-pressed="false">1m</button>
+          <button type="button" class="seg-btn is-active" data-tf="5m" aria-pressed="true">5m</button>
+          <button type="button" class="seg-btn" data-tf="15m" aria-pressed="false">15m</button>
+        </div>
+      </div>
+      <div class="ctrl-group ctrl-advanced" role="group" aria-label="Bucketstorlek">
+        <span class="ctrl-label">Bucket</span>
+        <div class="seg" id="bucketSeg">
+          <button type="button" class="seg-btn is-active" data-bucket="10" aria-pressed="true">$10</button>
+          <button type="button" class="seg-btn" data-bucket="25" aria-pressed="false">$25</button>
+          <button type="button" class="seg-btn" data-bucket="50" aria-pressed="false">$50</button>
+        </div>
+      </div>
+      <div class="ctrl-group ctrl-advanced" role="group" aria-label="Minsta väggstorlek">
+        <span class="ctrl-label">Min vägg</span>
+        <div class="seg" id="minWallSeg">
+          <button type="button" class="seg-btn is-active" data-minwall="1500000" aria-pressed="true">$1M</button>
+          <button type="button" class="seg-btn" data-minwall="2000000" aria-pressed="false">$2M</button>
+          <button type="button" class="seg-btn" data-minwall="5000000" aria-pressed="false">$5M</button>
+        </div>
+      </div>
+      <div class="ctrl-group ctrl-group-alarm">
+        <span class="ctrl-label">Larm</span>
+        <div class="alarm-wrap">
+          <button type="button" class="alarm-btn" id="alarmBtn" aria-pressed="false" title="Ljud- och Notislarm nära vägg eller likvidationszon">
+            <span class="alarm-ico" aria-hidden="true"></span>
+            <span id="alarmText">Av</span>
+          </button>
+          <select id="alarmPct" class="mini-select" aria-label="Larmavstånd i procent" title="Avstånd till vägg/zon">
+            <option value="0.1">0,1 %</option>
+            <option value="0.2" selected>0,2 %</option>
+            <option value="0.5">0,5 %</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <main class="layout">
+      <section class="card chart-card" aria-label="Prisgraf BTC-PERP">
+        <div class="card-head chart-head">
+          <div class="card-head-left">
+            <h2 class="card-title">Prisgraf</h2>
+            <span class="tag tag-live">LIVE</span>
+            <span class="tag tag-est" title="Likvidationszoner och väggar är modellberäknade">ESTIMAT-overlay</span>
+            <span class="tag tag-est" id="oi-source" title="Vilken OI-källa likvidationsmodellen bygger på">Likv.-modell: —</span>
+          </div>
+          <div class="chart-legend" aria-hidden="true">
+            <span class="lg lg-ema20">EMA 20</span>
+            <span class="lg lg-ema50">EMA 50</span>
+            <span class="lg lg-liq">Likvidation</span>
+            <span class="lg lg-poc">POC</span>
+          </div>
+        </div>
+        <div class="chart-stack" id="chartWrap">
+          <div class="chart-canvas" id="chart"></div>
+          <canvas class="chart-overlay" id="chartOverlay" aria-hidden="true"></canvas>
+          <div class="chart-loading" id="chartLoading"><span class="spinner"></span> Laddar candles …</div>
+          <div class="chart-empty" id="chartEmpty" hidden>Ingen data – kontrollera källstatus</div>
+        </div>
+        <div class="chart-foot">
+          <span id="chartFootLeft">OKX BTC-USDT-SWAP · 5m</span>
+          <span id="chartFootRight">Väggar: <b id="wallCountFoot">0</b> · Zoner: <b id="zoneCountFoot">0</b></span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Analyspaneler">
+        <section class="card panel panel-brief" id="briefPanel" aria-labelledby="briefTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="briefTitle">Beslut</h2>
+              <span class="tag tag-est" title="Modellberäknat – inte en garanti">ESTIMAT</span>
+            </div>
+          </div>
+          <div class="brief-body" id="briefBody">
+            <div class="brief-wait">
+              <p class="bw-msg" role="status">Beräknar lutning<span class="bw-ell" aria-hidden="true"> …</span></p>
+              <div class="bw-bias">
+                <div class="bw-bias-top">
+                  <span class="sk sk-kicker"></span>
+                  <span class="sk sk-pct"></span>
+                </div>
+                <span class="sk sk-dir"></span>
+                <span class="sk sk-bar"></span>
+                <span class="sk sk-line"></span>
+                <span class="sk sk-line sk-70"></span>
+              </div>
+              <div class="bw-scen">
+                <div class="sk sk-scen"></div>
+                <div class="sk sk-scen"></div>
+                <div class="sk sk-scen"></div>
+              </div>
+              <div class="sk sk-trade"></div>
+              <div class="bw-chips">
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+              </div>
+              <div class="bw-rows">
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+              </div>
+            </div>
+          </div>
+          <p class="brief-foot">Modell, inte garanti. Väggar är riktiga ordrar, zoner är estimat.</p>
+        </section>
+
+        <section class="card panel panel-wf" aria-labelledby="wfTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="wfTitle">Vad når priset först?</h2>
+            <span class="tag tag-exp" title="Heuristik – inte en garanti">EXPERIMENTELLT</span>
+          </div>
+          <div class="wf-grid">
+            <div class="wf-side wf-up" id="wfUp">
+              <div class="wf-top">
+                <span class="wf-dir">UPP</span>
+                <span class="wf-pct" id="wfUpPct">–</span>
+              </div>
+              <div class="wf-price" id="wfUpPrice">–</div>
+              <div class="wf-note" id="wfUpNote">shorts squeezas</div>
+              <div class="wf-meter"><span id="wfUpBar"></span></div>
+              <div class="wf-score" id="wfUpScore">–</div>
+            </div>
+            <div class="wf-side wf-down" id="wfDown">
+              <div class="wf-top">
+                <span class="wf-dir">NER</span>
+                <span class="wf-pct" id="wfDownPct">–</span>
+              </div>
+              <div class="wf-price" id="wfDownPrice">–</div>
+              <div class="wf-note" id="wfDownNote">longs likvideras</div>
+              <div class="wf-meter"><span id="wfDownBar"></span></div>
+              <div class="wf-score" id="wfDownScore">–</div>
+            </div>
+          </div>
+          <p class="panel-note" id="wfVerdict">Beräknar närmaste likviditetsmål …</p>
+        </section>
+
+        <section class="card panel" aria-labelledby="setupTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="setupTitle">Trade-idéer</h2>
+              <span class="tag tag-est">ESTIMAT</span>
+            </div>
+          </div>
+          <div class="setup-groups" id="setupsList">
+            <section class="setup-group is-target" aria-labelledby="sgTargetTitle">
+              <div class="setup-group-head">
+                <span class="sg-title" id="sgTargetTitle">Mot mål</span>
+                <span class="sg-count" id="targetSetupCount">0</span>
+              </div>
+              <div class="setup-list" id="targetSetupsList"></div>
+            </section>
+            <section class="setup-group setup-group-studs" data-simple-hide aria-labelledby="sgStudsTitle">
+              <div class="setup-group-head">
+                <span class="sg-title" id="sgStudsTitle">Studs mot väggen</span>
+                <span class="sg-count" id="studsSetupCount">0</span>
+              </div>
+              <div class="setup-list" id="studsSetupsList"></div>
+            </section>
+          </div>
+          <p class="panel-note panel-note-warn">Storlek och hävstång väljer du själv. Idéerna är estimat, inte finansiell rådgivning.</p>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="wallsTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="wallsTitle">Orderboksväggar</h2>
+              <span class="count" id="wallsCount">0</span>
+            </div>
+            <span class="tag tag-live">LIVE</span>
+          </div>
+          <div class="wall-list" id="wallsList">
+            <p class="empty">Väntar på orderbok …</p>
+          </div>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="tradesTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="tradesTitle">Whale-trades</h2>
+              <span class="count" id="tradeCount">0</span>
+            </div>
+            <span class="tag tag-live">LIVE</span>
+          </div>
+          <div class="ticker" id="tradesList">
+            <p class="empty">Ingen whale-trade ännu (≥ 250 000 USD).</p>
+          </div>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="liqsTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="liqsTitle">Live-likvidationer</h2>
+              <span class="count" id="liqCount">0</span>
+            </div>
+            <span class="tag tag-live">LIVE</span>
+          </div>
+          <div class="ticker" id="liqsList">
+            <p class="empty">Ingen likvidation registrerad ännu.</p>
+          </div>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="oiTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="oiTitle">Open interest &amp; marknadsläge</h2>
+            </div>
+            <span class="tag tag-live">LIVE</span>
+          </div>
+          <div class="oi-wrap">
+            <div class="oi-main">
+              <span class="k">Open interest</span>
+              <span class="oi-value" id="oiValue">–</span>
+              <span class="oi-btc" id="oiBtc">–</span>
+            </div>
+            <canvas class="spark" id="spark" width="180" height="48" aria-label="Open interest senaste timmarna"></canvas>
+          </div>
+          <div class="oi-changes">
+            <span class="chg-chip" id="oi1h">1h –</span>
+            <span class="chg-chip" id="oi24h">24h –</span>
+          </div>
+          <div class="market-row">
+            <span class="trend" id="trendBadge">–</span>
+            <span class="atr">ATR <b id="atrVal">–</b></span>
+          </div>
+          <p class="panel-note" id="marketNote">–</p>
+        </section>
+
+        <section class="card panel panel-status" data-simple-hide aria-labelledby="statusTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="statusTitle">Datakällor</h2>
+            </div>
+            <span class="status-summary" id="statusSummary">–/5</span>
+          </div>
+          <ul class="status-list" id="statusList">
+            <li><span class="dot dot-gray"></span> Väntar …</li>
+          </ul>
+          <p class="panel-note">Källor är oberoende – en trasig källa stoppar inte resten.</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Endast analysverktyg · ingen orderläggning · modellberäknade zoner märks ESTIMAT</span>
+      <span class="footer-mock" id="mockFlag" hidden>MOCK-DATA</span>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="module">
+    import { createUI } from '../js/ui.js';
+
+    const app = document.getElementById('app');
+    const ui = createUI(app, {});
+    window.__ui = ui;
+
+    // Syntetiska 5m-ljus: mjuk trend uppåt med brus.
+    const now = Math.floor(Date.now() / 1000 / 300) * 300;
+    const candles = [];
+    let p = 46000;
+    for (let i = 79; i >= 0; i--) {
+      const o = p;
+      p += Math.sin(i / 6) * 380 + 10;
+      const c = p;
+      candles.push({
+        time: now - i * 300,
+        open: o, close: c,
+        high: Math.max(o, c) + 110,
+        low: Math.min(o, c) - 110,
+        volume: 40 + (i % 7) * 6,
+      });
+    }
+    ui.setCandles(candles);
+    ui.setPrice(candles[candles.length - 1].close, 0.4);
+    ui.setMeta({ high24h: 46890, low24h: 45120, spread: 0.4 });
+    ui.setMarket({ trend: 'BULLISH', atrPct: 0.2, oiChange1hPct: 1, oiChange24hPct: 1 });
+    ui.setWalls([
+      { side: 'ask', price: 46320, usd: 4.1e6, distPct: 0.3, topEx: 'bybit', status: 'aktiv', ageSec: 240, mult: 3.1 },
+      { side: 'bid', price: 45950, usd: 5.0e6, distPct: -0.5, topEx: 'okx', status: 'aktiv', ageSec: 610, mult: 2.2 },
+    ]);
+    ui.setLiq({ above: [], below: [], maxUsd: 1 }, []);
+    ui.setProfile([{ price: 46100, vol: 12 }, { price: 46000, vol: 30 }, { price: 45900, vol: 9 }], 46000);
+    ui.showMock(true);
+
+    const close = candles[candles.length - 1].close;
+    const base = {
+      bias: { dir: 'upp', conviction: 58, sentence: 'Test.' },
+      scenarios: [
+        { key: 'up', label: 'Upp', prob: 58, target: Math.round(close * 1.004), distPct: 0.4 },
+        { key: 'down', label: 'Ner', prob: 30, target: Math.round(close * 0.997), distPct: -0.3 },
+        { key: 'chop', label: 'Sidledes', prob: 12, target: null, distPct: 0 },
+      ],
+      horizon: { minutes: 60, text: 'nästa timme' },
+      confidence: 4,
+      trade: null,
+      noTrade: 'Inget läge nu: testdata.',
+      ladder: { rows: [] },
+      chips: [],
+    };
+    const params = new URLSearchParams(location.search);
+    const move = params.has('move') ? Number(params.get('move')) : 0.45;
+    ui.setBrief({ ...base, forecast: { expectedMovePct: move, headline: null } });
+
+    // A/B: rita om utan kon vid ?move=0 (används av testet).
+  </script>
+</body>
+</html>
