@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#08080d" />
+  <title>Likviditetsmonitor · BTC</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c3ff3d'/%3E%3Cpath d='M5 22 11 12l5 5.5L19 10l8 12' stroke='%230a0a10' stroke-width='2.4' fill='none'/%3E%3C/svg%3E" />
+  <meta name="description" content="Likviditetsmonitor för BTC-perp: orderboksväggar, likvidationszoner, volymprofil och trade-idéer. Endast analys, ingen orderläggning." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app is-simple" id="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Likviditetsmonitor, startsida">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 17.5 8 10l4 4.2L15 8l6 9.5" />
+            <path d="M3 20.5h18" stroke-dasharray="2 3" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">LIKVIDITETSMONITOR</span>
+          <span class="brand-sub">BTC-PERP · likviditet &amp; väggar</span>
+        </span>
+      </a>
+      <div class="topbar-right">
+        <button type="button" class="view-toggle" id="viewToggle" aria-pressed="false" title="Växla mellan Enkel vy och Avancerat">
+          <span class="vt-dot" aria-hidden="true"></span>
+          <span id="viewToggleText">Enkel vy</span>
+        </button>
+        <div class="conn" id="conn" title="Anslutningsstatus">
+          <span class="dot dot-live" id="connDot"></span>
+          <span id="connText">ANSLUTER</span>
+        </div>
+        <div class="clock" id="clock">--:--:--</div>
+      </div>
+    </header>
+
+    <section class="hero" aria-label="Pris">
+      <div class="hero-main">
+        <div class="hero-label">
+          <span>BTC-PERP</span>
+          <span class="sep">·</span>
+          <span id="heroExchange">OKX</span>
+          <span class="sep">·</span>
+          <span id="heroTf">5M</span>
+          <span class="tag tag-live" title="Rådata direkt från börserna">DIREKT</span>
+        </div>
+        <div class="hero-price-row">
+          <div class="hero-price" id="price">46 216<span class="dec">,4</span></div>
+          <div class="hero-chg" id="change">+1,24 %</div>
+        </div>
+        <div class="hero-meta" id="heroMeta">
+          <span><em>24h hög</em> <b id="metaHigh">–</b></span>
+          <span><em>24h låg</em> <b id="metaLow">–</b></span>
+          <span class="meta-oi"><em>Öppna positioner</em> <b id="metaOi">–</b></span>
+        </div>
+      </div>
+      <div class="hero-side">
+        <div class="hero-side-item">
+          <span class="k">Glapp köp/sälj</span>
+          <span class="v" id="metaSpread">–</span>
+        </div>
+        <div class="hero-side-item">
+          <span class="k">Senaste uppdatering</span>
+          <span class="v" id="metaUpdated">–</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Kontroller">
+      <div class="ctrl-group ctrl-mode" role="group" aria-label="Handelsläge">
+        <span class="ctrl-label">Läge</span>
+        <div class="seg seg-mode" id="modeSeg">
+          <button type="button" class="seg-btn is-active" data-mode="intraday" aria-pressed="true" title="Timmar: ordrar inom 1,5 %, mål inom 1,2 %">Intradag</button>
+          <button type="button" class="seg-btn" data-mode="swing" aria-pressed="false" title="Dagar: ordrar inom 5 %, mål inom 4 %">Swing</button>
+        </div>
+      </div>
+      <div class="ctrl-group" role="group" aria-label="Tidsram">
+        <span class="ctrl-label">Tidsram</span>
+        <div class="seg" id="tfSeg">
+          <button type="button" class="seg-btn" data-tf="1m" aria-pressed="false">1m</button>
+          <button type="button" class="seg-btn is-active" data-tf="5m" aria-pressed="true">5m</button>
+          <button type="button" class="seg-btn" data-tf="15m" aria-pressed="false">15m</button>
+          <button type="button" class="seg-btn" data-tf="1h" aria-pressed="false">1h</button>
+        </div>
+      </div>
+      <div class="ctrl-group ctrl-advanced" role="group" aria-label="Prissteg">
+        <span class="ctrl-label">Prissteg</span>
+        <div class="seg" id="bucketSeg">
+          <button type="button" class="seg-btn is-active" data-bucket="10" aria-pressed="true">$10</button>
+          <button type="button" class="seg-btn" data-bucket="25" aria-pressed="false">$25</button>
+          <button type="button" class="seg-btn" data-bucket="50" aria-pressed="false">$50</button>
+        </div>
+      </div>
+      <div class="ctrl-group ctrl-advanced" role="group" aria-label="Minsta väggstorlek">
+        <span class="ctrl-label">Min vägg</span>
+        <div class="seg" id="minWallSeg">
+          <button type="button" class="seg-btn is-active" data-minwall="1500000" aria-pressed="true">$1,5M</button>
+          <button type="button" class="seg-btn" data-minwall="2000000" aria-pressed="false">$2M</button>
+          <button type="button" class="seg-btn" data-minwall="5000000" aria-pressed="false">$5M</button>
+        </div>
+      </div>
+      <div class="ctrl-group ctrl-group-alarm">
+        <span class="ctrl-label">Larm</span>
+        <div class="alarm-wrap">
+          <button type="button" class="alarm-btn" id="alarmBtn" aria-pressed="false" title="Ljud- och Notislarm nära vägg eller likvidationszon">
+            <span class="alarm-ico" aria-hidden="true"></span>
+            <span id="alarmText">Av</span>
+          </button>
+          <select id="alarmPct" class="mini-select" aria-label="Larmavstånd i procent" title="Avstånd till vägg/zon">
+            <option value="0.1">0,1 %</option>
+            <option value="0.2" selected>0,2 %</option>
+            <option value="0.5">0,5 %</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <main class="layout">
+      <section class="card chart-card" aria-label="Prisgraf BTC-PERP">
+        <div class="card-head chart-head">
+          <div class="card-head-left">
+            <h2 class="card-title">Prisgraf</h2>
+            <span class="tag tag-live" title="Rådata direkt från börserna">DIREKT</span>
+            <span class="tag tag-est" title="Likvidationszoner och väggar är modellberäknade">ESTIMAT i grafen</span>
+            <span class="tag tag-est" id="oi-source" title="Vilken källa för öppna positioner likvidationsmodellen bygger på">Likv.-modell: —</span>
+          </div>
+          <div class="chart-legend" aria-hidden="true">
+            <span class="lg lg-ema20" title="Glidande medelvärde över 20 ljus">Snitt 20</span>
+            <span class="lg lg-ema50" title="Glidande medelvärde över 50 ljus">Snitt 50</span>
+            <span class="lg lg-liq">Likvidation</span>
+            <span class="lg lg-poc" title="Priset där mest har handlats">Mest handlat</span>
+          </div>
+        </div>
+        <div class="chart-stack" id="chartWrap">
+          <div class="chart-canvas" id="chart"></div>
+          <canvas class="chart-overlay" id="chartOverlay" aria-hidden="true"></canvas>
+          <div class="chart-loading" id="chartLoading"><span class="spinner"></span> Laddar prisljus …</div>
+          <div class="chart-empty" id="chartEmpty" hidden>Ingen data – kontrollera källstatus</div>
+        </div>
+        <div class="chart-foot">
+          <span id="chartFootLeft">OKX BTC-USDT-SWAP · 5m</span>
+          <span id="chartFootRight">Väggar: <b id="wallCountFoot">0</b> · Zoner: <b id="zoneCountFoot">0</b></span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="Analyspaneler">
+        <section class="card panel panel-brief" id="briefPanel" aria-labelledby="briefTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="briefTitle">Beslut</h2>
+              <span class="tag tag-est" title="Modellberäknat – inte en garanti. Varje block har sin egen bevisetikett.">ESTIMAT</span>
+            </div>
+            <span class="brief-stamp" id="briefStamp" title="När panelen senast räknades om" aria-live="off"></span>
+            <button type="button" class="mode-pill" id="modePill" title="Tryck för att byta mellan intradag och swing" aria-label="Byt handelsläge, nu intradag">INTRADAG · 5m</button>
+          </div>
+          <div class="brief-body" id="briefBody">
+            <div class="brief-wait">
+              <p class="bw-msg" role="status">Beräknar lutning<span class="bw-ell" aria-hidden="true"> …</span></p>
+              <div class="bw-bias">
+                <div class="bw-bias-top">
+                  <span class="sk sk-kicker"></span>
+                  <span class="sk sk-pct"></span>
+                </div>
+                <span class="sk sk-dir"></span>
+                <span class="sk sk-bar"></span>
+                <span class="sk sk-line"></span>
+                <span class="sk sk-line sk-70"></span>
+              </div>
+              <div class="bw-scen">
+                <div class="sk sk-scen"></div>
+                <div class="sk sk-scen"></div>
+                <div class="sk sk-scen"></div>
+              </div>
+              <div class="sk sk-trade"></div>
+              <div class="bw-chips">
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+                <span class="sk sk-chip"></span>
+              </div>
+              <div class="bw-rows">
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+                <span class="sk sk-row"></span>
+              </div>
+            </div>
+          </div>
+          <p class="brief-foot">Modell, inte garanti. Väggar är riktiga ordrar, zoner är estimat.</p>
+        </section>
+
+        <section class="card panel panel-wf" aria-labelledby="wfTitle">
+          <div class="card-head">
+            <h2 class="card-title" id="wfTitle">Vad når priset först?</h2>
+            <span class="tag tag-exp" title="Heuristik – inte en garanti">EXPERIMENTELLT</span>
+          </div>
+          <div class="wf-grid">
+            <div class="wf-side wf-up" id="wfUp">
+              <div class="wf-top">
+                <span class="wf-dir">UPP</span>
+                <span class="wf-pct" id="wfUpPct">–</span>
+              </div>
+              <div class="wf-price" id="wfUpPrice">–</div>
+              <div class="wf-note" id="wfUpNote">blankare tvingas köpa</div>
+              <div class="wf-meter"><span id="wfUpBar"></span></div>
+              <div class="wf-score" id="wfUpScore">–</div>
+            </div>
+            <div class="wf-side wf-down" id="wfDown">
+              <div class="wf-top">
+                <span class="wf-dir">NER</span>
+                <span class="wf-pct" id="wfDownPct">–</span>
+              </div>
+              <div class="wf-price" id="wfDownPrice">–</div>
+              <div class="wf-note" id="wfDownNote">köpare tvångssäljs</div>
+              <div class="wf-meter"><span id="wfDownBar"></span></div>
+              <div class="wf-score" id="wfDownScore">–</div>
+            </div>
+          </div>
+          <p class="panel-note" id="wfVerdict">Beräknar närmaste likviditetsmål …</p>
+        </section>
+
+        <section class="card panel" aria-labelledby="setupTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="setupTitle">Handelsidéer</h2>
+              <span class="tag tag-est">ESTIMAT</span>
+            </div>
+          </div>
+          <div class="setup-groups" id="setupsList">
+            <section class="setup-group is-target" aria-labelledby="sgTargetTitle">
+              <div class="setup-group-head">
+                <span class="sg-title" id="sgTargetTitle">Mot mål</span>
+                <span class="sg-count" id="targetSetupCount">0</span>
+              </div>
+              <div class="setup-list" id="targetSetupsList"></div>
+            </section>
+            <section class="setup-group setup-group-studs" data-simple-hide aria-labelledby="sgStudsTitle">
+              <div class="setup-group-head">
+                <span class="sg-title" id="sgStudsTitle">Studs mot väggen</span>
+                <span class="sg-count" id="studsSetupCount">0</span>
+              </div>
+              <div class="setup-list" id="studsSetupsList"></div>
+            </section>
+          </div>
+          <p class="panel-note panel-note-warn">Storlek och hävstång väljer du själv. Idéerna är estimat, inte finansiell rådgivning.</p>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="wallsTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="wallsTitle">Orderboksväggar</h2>
+              <span class="count" id="wallsCount">0</span>
+            </div>
+            <span class="tag tag-live" title="Rådata direkt från börserna">DIREKT</span>
+          </div>
+          <div class="wall-list" id="wallsList">
+            <p class="empty">Väntar på orderbok …</p>
+          </div>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="tradesTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="tradesTitle">Valaffärer</h2>
+              <span class="count" id="tradeCount">0</span>
+            </div>
+            <span class="tag tag-live" title="Rådata direkt från börserna">DIREKT</span>
+          </div>
+          <div class="ticker" id="tradesList">
+            <p class="empty">Ingen valaffär ännu (minst 250 000 USD).</p>
+          </div>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="liqsTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="liqsTitle">Likvidationer i realtid</h2>
+              <span class="count" id="liqCount">0</span>
+            </div>
+            <span class="tag tag-live" title="Rådata direkt från börserna">DIREKT</span>
+          </div>
+          <div class="ticker" id="liqsList">
+            <p class="empty">Ingen likvidation registrerad ännu.</p>
+          </div>
+        </section>
+
+        <section class="card panel" data-simple-hide aria-labelledby="oiTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="oiTitle">Öppna positioner &amp; marknadsläge</h2>
+            </div>
+            <span class="tag tag-live" title="Rådata direkt från börserna">DIREKT</span>
+          </div>
+          <div class="oi-wrap">
+            <div class="oi-main">
+              <span class="k">Öppna positioner</span>
+              <span class="oi-value" id="oiValue">–</span>
+              <span class="oi-btc" id="oiBtc">–</span>
+            </div>
+            <canvas class="spark" id="spark" width="180" height="48" aria-label="Öppna positioner senaste timmarna"></canvas>
+          </div>
+          <div class="oi-changes">
+            <span class="chg-chip" id="oi1h">1h –</span>
+            <span class="chg-chip" id="oi24h">24h –</span>
+          </div>
+          <div class="market-row">
+            <span class="trend" id="trendBadge">–</span>
+            <span class="atr">ATR <b id="atrVal">–</b></span>
+          </div>
+          <p class="panel-note" id="marketNote">–</p>
+        </section>
+
+        <section class="card panel panel-status" data-simple-hide aria-labelledby="statusTitle">
+          <div class="card-head">
+            <div class="card-head-left">
+              <h2 class="card-title" id="statusTitle">Datakällor</h2>
+            </div>
+            <span class="status-summary" id="statusSummary">–/5</span>
+          </div>
+          <ul class="status-list" id="statusList">
+            <li><span class="dot dot-gray"></span> Väntar …</li>
+          </ul>
+          <p class="panel-note">Källor är oberoende – en trasig källa stoppar inte resten.</p>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Endast analysverktyg · ordern läggs av dig eller din bot · modellberäknade zoner märks ESTIMAT</span>
+      <span class="footer-bot" id="botHint">Bot: lägg till <code>?bot=https://din-adress</code> i adressen så skickas underlaget dit</span>
+      <span class="footer-mock" id="mockFlag" hidden>MOCK-DATA</span>
+    </footer>
+
+    <div class="sheet-backdrop" id="grokBackdrop" hidden></div>
+    <section class="sheet" id="grokSheet" role="dialog" aria-modal="true" aria-labelledby="grokTitle" hidden>
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="grokTitle">Grok</h2>
+        <span class="tag tag-est" id="grokMode">EJ KOPPLAD</span>
+        <button type="button" class="sheet-close" id="grokClose">Stäng</button>
+      </div>
+      <div class="grok-log" id="grokLog" aria-live="polite"></div>
+      <form class="grok-key" id="grokKeyForm" hidden>
+        <label class="grok-label" for="grokKey">xAI-nyckel (ligger bara i minnet till du stänger fliken)</label>
+        <div class="grok-form-row">
+          <input class="grok-input" id="grokKey" type="password" autocomplete="off" spellcheck="false" placeholder="xai-...">
+          <button type="submit" class="grok-btn">Koppla</button>
+        </div>
+        <p class="grok-hint">Nyckeln skickas bara till api.x.ai. Den sparas inte och hamnar aldrig i adressen.</p>
+      </form>
+      <form class="grok-form" id="grokForm">
+        <label class="grok-label" for="grokInput">Fråga Grok</label>
+        <div class="grok-form-row">
+          <input class="grok-input" id="grokInput" type="text" autocomplete="off" placeholder="T.ex. flytta stoppen till 47 900?">
+          <button type="submit" class="grok-btn grok-send" id="grokSend">Skicka</button>
+        </div>
+      </form>
+      <div class="grok-actions">
+        <button type="button" class="copy" id="grokCopy">Kopiera underlaget</button>
+        <button type="button" class="copy" id="grokShare">Dela i annan app</button>
+      </div>
+      <p class="grok-foot">Grok kan inte lägga ordrar. Den svarar på underlaget, ordern lägger du själv.</p>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
